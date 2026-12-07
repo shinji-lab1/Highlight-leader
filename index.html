@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://api.anthropic.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="読みながら、聞きながら単語と熟語を覚える英語・ドイツ語リーダー">
+<meta name="theme-color" content="#ffe23d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Highlight Reader</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a reading tool, quiet text, quick controls
+   IDEA a printed reader marked with three highlighter pens: blue = new, yellow = learning, pink = phrase
+   PICTURE the marked-up text itself
+   COLOUR white paper, black ink, highlighter yellow band; night: black paper, the same pens dimmed
+   TYPE Atkinson Hyperlegible for English and German, Zen Kaku Gothic New for Japanese
+   LAYOUT one column with a bottom sheet for the word; from 900px the word panel stands beside the text */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121212);--ink:light-dark(#151515,#f1f0ea);--soft:light-dark(#5c5c58,#aaa9a1);--line:light-dark(#dddcd4,#35342f);--tint:light-dark(#f5f4ee,#1d1c19);--band:light-dark(#ffe23d,#2b2600);--bandink:light-dark(#151515,#ffe869);
+--new:light-dark(#bfe6ff,#12486a);--l1:light-dark(#ffe23d,#7d6700);--l2:light-dark(#ffec85,#5f4f04);--l3:light-dark(#fff4ba,#443a0b);--l4:light-dark(#fffbe4,#2c2710);--pink:light-dark(#d6145f,#ff7fb0);--pinkbg:light-dark(#ffd3e4,#5f1636);--ok:light-dark(#0b7a43,#5fd498)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+[hidden]{display:none!important}
+[lang=en],[lang=de]{font-family:"Atkinson Hyperlegible","Zen Kaku Gothic New",system-ui,sans-serif}
+h1,h2,h3,p{margin:0}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.btn{min-height:46px;border:2px solid var(--ink);border-radius:8px;background:var(--bg);padding:0 16px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.main{background:var(--ink);color:var(--bg)}
+.btn:disabled{opacity:.45;cursor:default}
+.lnk{background:none;border:0;padding:0 2px;min-height:44px;text-decoration:underline;text-underline-offset:3px;color:var(--ink);text-align:left}
+.ic{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sq{width:46px;height:46px;flex:none;border:0;border-radius:8px;background:none;display:grid;place-items:center}
+.sq:hover{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.small{font-size:14px;color:var(--soft)}
+.err{color:var(--pink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--band);color:var(--bandink);padding:12px max(4vw,16px);display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap}
+.top h1{font:700 24px/1.1 "Atkinson Hyperlegible",sans-serif;letter-spacing:-.02em}
+.seg{display:inline-flex;border:2px solid currentColor;border-radius:8px;overflow:hidden}
+.seg button{border:0;background:none;min-height:40px;padding:0 14px;font-weight:700;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.top .seg button[aria-pressed=true]{background:var(--bandink);color:var(--band)}
+#main{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.wrap{max-width:1080px;margin:0 auto;padding:20px max(4vw,16px) 40px}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabs button{border:0;background:none;min-height:58px;font-size:13px;color:var(--soft);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative}
+.tabs button[aria-current=page]{color:var(--ink);font-weight:700;box-shadow:inset 0 4px 0 var(--l1)}
+.tabs em{position:absolute;top:7px;left:calc(50% + 10px);font:700 13px/18px "Atkinson Hyperlegible",sans-serif;background:var(--pink);color:var(--bg);border-radius:9px;padding:0 6px}
+@media(min-width:900px){.tabs{grid-template-columns:repeat(4,150px);justify-content:center}}
+#toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:12px;z-index:30;width:max-content;max-width:calc(100vw - 24px);font-size:15px}
+#toast button{border:0;background:var(--bg);color:var(--ink);border-radius:6px;min-height:40px;padding:0 14px;font-weight:700;white-space:nowrap}
+#toast.plain{padding-right:16px}
+</style>
+<header class="top" id="top">
+  <h1>Highlight Reader</h1>
+  <div class="seg" role="group" aria-label="学ぶ言語" id="langs">
+    <button type="button" data-lang="en" aria-pressed="true">英語</button><button type="button" data-lang="de" aria-pressed="false">ドイツ語</button>
+  </div>
+</header>
+<main id="main"><div class="wrap"><p class="small" id="boot">学習記録を読み込んでいます…</p></div></main>
+
+<style>
+/* library */
+.now{display:grid;gap:14px;border-bottom:2px solid var(--ink);padding-bottom:22px}
+.now h2{font-size:30px;line-height:1.1;letter-spacing:-.02em;text-wrap:balance}
+.now .peek{font-size:clamp(20px,3.2vw,26px);line-height:1.75;max-width:34em}
+.go{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.nums{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14px;color:var(--soft)}
+.nums b{font:700 20px "Atkinson Hyperlegible",sans-serif;color:var(--ink);margin-right:3px}
+.hd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin:24px 0 6px}
+.hd h2{font-size:20px}
+.les{display:grid;grid-template-columns:minmax(0,1fr) 220px 46px;gap:4px 18px;align-items:center;border-bottom:1px solid var(--line)}
+.les>button:first-child{border:0;background:none;text-align:left;padding:14px 0;display:grid;gap:2px;min-height:64px}
+.les h3{font-size:19px;line-height:1.3}
+.les>button:first-child:hover h3{text-decoration:underline;text-decoration-color:var(--l1);text-decoration-thickness:5px;text-underline-offset:3px}
+.cov{font-size:13px;color:var(--soft)}
+.bar{display:flex;height:10px;border:1px solid var(--line);border-radius:3px;overflow:hidden;margin-bottom:4px;background:var(--bg)}
+.bar i{display:block}
+@media(max-width:600px){.les{grid-template-columns:minmax(0,1fr) 46px}.les .cov{grid-column:1/-1;grid-row:2;padding-bottom:14px}.les>button:first-child{padding-bottom:4px}}
+/* highlighter marks */
+.w{font-weight:400;border-radius:3px;padding:.06em .04em;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.w.s0{background:var(--new)}.w.s1{background:var(--l1)}.w.s2{background:var(--l2)}.w.s3{background:var(--l3)}.w.s4{background:var(--l4);box-shadow:inset 0 -2px 0 var(--l1)}
+.gp{font-style:normal;padding:.06em 0}
+.ph{border-bottom:3px solid var(--pink);border-radius:0}.ph.sv.w,.ph.sv.gp{background:var(--pinkbg)}
+.ph.sg{border-bottom-style:dotted}
+.sel.w,.sel.gp{background:var(--ink)!important;color:var(--bg)!important;border-color:var(--ink);box-shadow:none}
+.se.on{text-decoration:underline;text-decoration-color:var(--soft);text-decoration-thickness:2px;text-underline-offset:.34em}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--soft)}
+.key span span{padding:1px 6px;border-radius:3px;color:var(--ink);margin-right:5px}
+/* forms */
+.form{display:grid;gap:16px;max-width:680px}
+.form label,.form .lab{display:grid;gap:6px;font-weight:700}
+.form label.chk{display:flex;align-items:center;gap:10px;font-weight:400;min-height:44px}
+.chk input{width:22px;height:22px;accent-color:var(--ink);flex:none}
+input[type=text],input[type=password],input[type=search],input[type=url],textarea,select{width:100%;min-height:46px;border:2px solid var(--line);border-radius:8px;background:var(--bg);padding:9px 12px;font-size:16px;font-weight:400}
+input:focus,textarea:focus,select:focus{border-color:var(--ink)}
+textarea{resize:vertical;line-height:1.55}
+.form .ttl{display:flex;align-items:center;gap:4px;margin-left:-12px}.form .ttl h2{font-size:20px;line-height:1.3}
+.two{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:600px){.two{grid-template-columns:minmax(0,1fr)}}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.hd+.chips{margin:10px 0 6px}a{color:inherit;text-underline-offset:3px}
+.chips button{border:1px solid var(--line);background:var(--tint);border-radius:6px;min-height:44px;padding:0 12px;font-size:15px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+
+<style>
+/* reader */
+.rd{display:grid;grid-template-rows:auto minmax(0,1fr) auto;flex:1;min-height:0}
+.rh{display:flex;align-items:center;gap:6px 10px;padding:6px max(3vw,10px);border-bottom:1px solid var(--line)}
+.rh h2{flex:1 1 0;font-size:18px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rb{display:grid;grid-template-columns:minmax(0,1fr);min-height:0;position:relative}
+.tx{overflow-y:auto;overscroll-behavior:contain;padding:20px max(5vw,18px) 40px}
+.tx>div{max-width:38em;margin:0 auto}
+.pa{font-size:21px;line-height:1.85;margin:0 0 .8em;display:grid;gap:0}
+.pa .sp{font-size:14px;line-height:1.4;font-weight:700;color:var(--soft)}
+.pn{border-top:2px solid var(--ink);margin-top:26px;padding-top:16px;display:grid;gap:12px}
+.pl{display:flex;align-items:center;justify-content:center;gap:8px;border-top:1px solid var(--line);padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px));background:var(--bg)}
+.pl .sq.big{background:var(--ink);color:var(--bg);width:64px}
+.pl .btn{padding:0 12px}
+.pnl{position:absolute;left:0;right:0;bottom:0;max-height:62%;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);border-top:3px solid var(--ink);padding:12px max(4vw,16px) 18px;z-index:10}
+.pnl .t{display:flex;align-items:flex-start;gap:4px}
+.pnl h3{flex:1;font-size:26px;line-height:1.2;overflow-wrap:anywhere;padding-top:6px}
+.mean{font-size:19px;font-weight:700;margin:4px 0}
+.pnl .mean input{font-size:18px;font-weight:700}
+.lv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}
+.lv button{min-height:52px;border:2px solid var(--line);border-radius:8px;background:var(--bg);font-size:13px;line-height:1.25;padding:3px 2px}
+.lv button b{display:block;font:700 17px/1.1 "Atkinson Hyperlegible",sans-serif}
+.lv button[aria-pressed=true]{border-color:var(--ink)}
+.lv .a1{background:var(--l1)}.lv .a2{background:var(--l2)}.lv .a3{background:var(--l3)}.lv .a4{background:var(--l4)}
+.lv .half{grid-column:span 2;min-height:46px;font-size:15px;font-weight:700}
+.lv .half[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ext{display:flex;gap:6px;margin-top:8px}
+.ext button{flex:1;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--tint);font-size:14px}
+.phb{width:100%;text-align:left;border:0;border-left:0;background:var(--pinkbg);border-radius:8px;min-height:46px;padding:8px 12px;margin-top:8px}
+.st{margin-top:12px;background:var(--tint);border-radius:8px;padding:8px 8px 8px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:4px 8px}
+.st [lang]{font-size:16px;padding-top:8px}
+.st .j{grid-column:1/-1;font-size:15px}
+.more{white-space:pre-wrap;font-size:15px;margin-top:8px}
+.ends{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:4px}
+@media(max-width:899px){.rb.op .tx{padding-bottom:64vh}}
+@media(min-width:900px){.rb.op{grid-template-columns:minmax(0,1fr) 390px}.pnl{position:static;max-height:none;border-top:0;border-left:2px solid var(--ink);padding:16px 22px}}
+/* listening */
+.ls{display:grid;gap:16px;align-content:start;min-height:100%}
+.ls .pos{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--soft)}
+.prog{height:8px;background:var(--tint);border-radius:4px;overflow:hidden}.prog i{display:block;height:100%;background:var(--l1)}
+.face{border:2px solid var(--ink);border-radius:12px;min-height:230px;padding:22px;display:grid;align-content:center;gap:14px}
+.face .e{font-size:clamp(23px,5vw,30px);line-height:1.6}
+.face .j{font-size:18px;border-top:1px solid var(--line);padding-top:12px}
+.wave{display:flex;align-items:center;justify-content:center;gap:5px;height:92px;flex-wrap:nowrap;overflow:hidden}
+.wave i{width:6px;border-radius:3px;background:var(--ink);flex:none}
+.playing .wave i{animation:wv .7s ease-in-out infinite alternate}
+@keyframes wv{to{transform:scaleY(.35)}}
+.lc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.lc .wide{grid-column:1/-1}
+/* review */
+.rv{max-width:640px;margin:0 auto;display:grid;gap:16px}
+.card{border:2px solid var(--ink);border-radius:12px;padding:22px;display:grid;gap:14px}
+.card .ctx{font-size:22px;line-height:1.65}
+.card mark{background:var(--l1);color:var(--ink);border-radius:3px;padding:0 3px}
+.card .gap{display:inline-block;min-width:4.5em;border-bottom:3px solid var(--pink);line-height:1.1}
+.opts{display:grid;gap:8px}
+.opts button{min-height:52px;text-align:left;border:2px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 14px;font-size:17px}
+.opts button:disabled{cursor:default;opacity:1}
+.opts .yes{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--bg));font-weight:700}
+.opts .no{border-color:var(--pink);text-decoration:line-through}
+.vd{font-weight:700;font-size:18px}.vd.g{color:var(--ok)}.vd.b{color:var(--pink)}
+/* vocabulary and record */
+.tools{display:grid;gap:10px;margin-bottom:8px}
+.vr{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:4px 12px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
+.vr .n{width:34px;height:34px;border-radius:6px;display:grid;place-items:center;font:700 16px "Atkinson Hyperlegible",sans-serif;border:1px solid var(--line)}
+.vr>button:nth-child(2){border:0;background:none;text-align:left;padding:4px 0;min-height:44px}
+.vr b{font-size:18px}
+.ved{grid-column:1/-1;background:var(--tint);border-radius:8px;padding:12px;display:grid;gap:10px;margin-bottom:6px}
+.big3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;border-bottom:2px solid var(--ink);padding-bottom:18px}
+.big3 b{display:block;font:700 clamp(30px,7vw,48px)/1.05 "Atkinson Hyperlegible",sans-serif;letter-spacing:-.02em}
+.days{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:5px;height:170px;align-items:end;margin-top:12px}
+.days div{display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;font-size:13px;color:var(--soft)}
+.days i{display:block;background:var(--l1);border:1px solid var(--ink);border-bottom-width:2px;min-height:2px}
+.days i.z{background:none;border-color:var(--line)}
+.days span{height:20px;line-height:20px;white-space:nowrap}
+@media(max-width:600px){.days div:nth-child(odd) .d{visibility:hidden}}
+</style>
+<section class="rd" id="rd" hidden aria-label="リーダー">
+  <div class="rh">
+    <button type="button" class="sq" id="r-back" aria-label="教材一覧へ戻る"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h2 id="r-title"></h2>
+    <div class="seg" role="group" aria-label="表示" id="r-mode"><button type="button" data-m="read" aria-pressed="true">読む</button><button type="button" data-m="listen" aria-pressed="false">聞き取り</button></div>
+  </div>
+  <div class="rb" id="rb"><div class="tx" id="tx"><div id="txi"></div></div><aside class="pnl" id="pnl" hidden aria-label="選んだ語"></aside></div>
+  <div class="pl" id="pl">
+    <button type="button" class="sq" id="p-prev" aria-label="前のページ"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button type="button" class="btn" id="p-rate" aria-label="読み上げの速さ">1.0×</button>
+    <button type="button" class="sq big" id="p-play" aria-label="読み上げ"><svg class="ic" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg></button>
+    <button type="button" class="btn" id="p-ph">熟語を探す</button>
+    <button type="button" class="sq" id="p-next" aria-label="次のページ"><svg class="ic" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+</section>
+<nav class="tabs" id="tabs" aria-label="画面">
+  <button type="button" data-v="lib" aria-current="page"><svg class="ic" viewBox="0 0 24 24"><path d="M12 6c-2-1.600-5-2-9-2v14c4 0 7 .4 9 2 2-1.600 5-2 9-2V4c-4 0-7 .4-9 2zM12 6v14"/></svg>教材</button>
+  <button type="button" data-v="rev"><svg class="ic" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v4.500h4.500"/></svg>復習<em id="due" hidden></em></button>
+  <button type="button" data-v="voc"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>単語</button>
+  <button type="button" data-v="rec"><svg class="ic" viewBox="0 0 24 24"><path d="M5 20v-7M12 20V5M19 20v-11"/></svg>記録</button>
+</nav>
+<div id="toast" role="status" hidden></div>
+
+<script src="freq.js"></script>
+<script src="lessons.js"></script>
+<script src="app.js"></script>
+<script src="pwa.js"></script>
+</body>
+</html>
